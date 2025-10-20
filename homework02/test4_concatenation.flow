@@ -1,0 +1,17 @@
+node=show_date
+command=cat foo.txt
+
+node=show_pwd
+command=pwd
+
+node=grep_stuff
+command=grep "complicated"
+
+concatenate=multi_info
+parts=3
+part_0=show_date
+part_1=show_pwd
+
+pipe=full_pipe
+from=multi_info
+to=grep_stuff

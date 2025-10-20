@@ -1,0 +1,16 @@
+node=cat_files
+command=ls *.flow
+
+node=grep_test
+command=grep test
+
+node=sort_result
+command=sort
+
+pipe=cat_grep
+from=cat_files
+to=grep_test
+
+pipe=grep_sort
+from=grep_test
+to=sort_result

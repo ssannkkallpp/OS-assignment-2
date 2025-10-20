@@ -1,0 +1,15 @@
+node=echo_hello
+command=echo Hello
+
+pipe=pipe1
+from=echo_hello
+to=pipe2
+
+pipe=pipe2
+from=pipe1
+to=pipe1   # Circular reference: pipe2 feeds back into pipe1
+
+concatenate=concat_loop
+parts=2
+part_0=pipe1
+part_1=pipe2

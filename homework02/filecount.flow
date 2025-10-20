@@ -1,0 +1,10 @@
+node=list_files
+command=ls
+
+node=word_count
+command=wc -l filecount.flow
+
+pipe=doit
+from=list_files
+to=word_count
+

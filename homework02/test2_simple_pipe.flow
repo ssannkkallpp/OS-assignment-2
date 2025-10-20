@@ -1,0 +1,9 @@
+node=cat_foo
+command=cat foo.txt
+
+node=line_count
+command=wc -l
+
+pipe=cat_and_count
+from=cat_foo
+to=line_count

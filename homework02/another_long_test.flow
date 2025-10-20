@@ -1,0 +1,33 @@
+node=cat_foo
+command=cat foo.txt
+
+node=sed_replace
+command=sed 's/o/u/g'
+
+node=grep_u
+command=grep u
+
+pipe=foo_to_fuu
+from=cat_foo
+to=sed_replace
+
+pipe=fuu_to_grep
+from=foo_to_fuu
+to=grep_u
+
+concatenate=first_part
+parts=2
+part_0=cat_foo
+part_1=foo_to_fuu
+
+concatenate=second_part
+parts=2
+part_0=fuu_to_grep
+part_1=first_part
+
+node=word_count
+command=wc
+
+pipe=final_pipe
+from=second_part
+to=word_count

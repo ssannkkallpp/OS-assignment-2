@@ -1,0 +1,16 @@
+node=mkdir_attempt
+command=mkdir a
+
+node=mkdir_attempt2
+command=mkdir a
+
+stderr=mkdir1_stderr
+from=mkdir_attempt
+
+stderr=mkdir2_stderr
+from=mkdir_attempt2
+
+concatenate=all_mkdir
+parts=2
+part_0=mkdir1_stderr
+part_1=mkdir2_stderr
