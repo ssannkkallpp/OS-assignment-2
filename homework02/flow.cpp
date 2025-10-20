@@ -99,10 +99,11 @@ void freeCommand(vector<char*>& argv) {
     }
 }
 
+// Parse the .flow file and populate the component vectors along with the adjacency list to indicate the relationship
 void parseFlowFile(const string& filename, FlowGraph& graph) {
     ifstream infile(filename);
     if (!infile.is_open()) {
-        cerr << "Error: Cannot open file '" << filename << "'" << endl;
+        cerr << "Error: Filename '" << filename << "' does not exist" << endl;
         exit(1);
     }
     string line;
@@ -316,6 +317,7 @@ void executeComponent(const string& componentName, const FlowGraph& graph) {
     }
 }
 
+// For debugging only - print out all components and relationships in the flow graph
 void printGraph(const FlowGraph& graph) {
     cout << "Nodes:\n";
     for (const auto& pair : graph.nodes) {
