@@ -16,6 +16,7 @@ const string NODE = "node";
 const string PIPE = "pipe";
 const string CONCATENATE = "concatenate";
 const string STDERR = "stderr";
+const string FILE_COMPONENT = "file";
 
 struct Node {
     string name;
@@ -39,12 +40,18 @@ struct Stderr {
     string from;  // Always a node name
 };
 
+struct File {
+    string name;
+    string filePath;
+};
+
 class FlowGraph {
 public:
     map<string, Node> nodes;
     vector<Pipe> pipes;
     vector<Concatenate> concatenates;
     vector<Stderr> stderrs;  // New stderr components
+    vector<File> files;  // File components
     map<string, vector<string>> adjList;
 };
 
@@ -112,6 +119,7 @@ void parseFlowFile(const string& filename, FlowGraph& graph) {
     Pipe currentPipe;
     Concatenate currentConcat;
     Stderr currentStderr;
+    File currentFile;
     string lastComponentType = ""; // Track last component type
     string lastNodeName = "";
 
@@ -174,6 +182,16 @@ void parseFlowFile(const string& filename, FlowGraph& graph) {
             currentStderr = Stderr{arg, ""};
             graph.stderrs.push_back(currentStderr);
             lastComponentType = STDERR;
+        }
+        else if (keyword == FILE_COMPONENT) {
+            currentFile = File{arg, ""};
+            graph.files.push_back(currentFile);
+            lastComponentType = FILE_COMPONENT;
+        }
+        else if (keyword == "name") {
+            if (lastComponentType == FILE_COMPONENT) {
+                graph.files.back().filePath = arg;
+            }
         }
     }
 }
@@ -285,6 +303,53 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
         }
     }
 
+    // File component
+    for (const File& fileComp : graph.files) {
+        if (fileComp.name == componentName) {
+            // Open and read the file, then write contents to output
+            ifstream file(fileComp.filePath);
+            if (!file.is_open()) {
+                cerr << "Error: Cannot open file '" << fileComp.filePath << "'" << endl;
+                
+                // Unmark this component before returning
+                visitedPtr->erase(componentName);
+                
+                // Clean up if this was the top-level call
+                if (isRoot) {
+                    delete visitedPtr;
+                }
+                
+                return pids;
+            }
+            
+            // Determine output file descriptor
+            int output_fd = (out_fd != -1) ? out_fd : STDOUT_FILENO;
+            
+            // Read file content and write to output
+            // Use a simpler approach: read the entire file and write it as-is
+            file.seekg(0, ios::end);
+            size_t fileSize = file.tellg();
+            file.seekg(0, ios::beg);
+            
+            if (fileSize > 0) {
+                vector<char> buffer(fileSize);
+                file.read(buffer.data(), fileSize);
+                write(output_fd, buffer.data(), fileSize);
+            }
+            file.close();
+            
+            // Unmark this component before returning
+            visitedPtr->erase(componentName);
+            
+            // Clean up if this was the top-level call
+            if (isRoot) {
+                delete visitedPtr;
+            }
+            
+            return pids;
+        }
+    }
+
     // Pipe (component -> component)
     for (const Pipe& pipeComp : graph.pipes) {
         if (pipeComp.name == componentName) {
@@ -367,12 +432,13 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
 // Main execution dispatcher recursive
 void executeComponent(const string& componentName, const FlowGraph& graph) {
     bool isNode = graph.nodes.find(componentName) != graph.nodes.end();
-    bool isPipe = false, isConcat = false, isStderr = false;
+    bool isPipe = false, isConcat = false, isStderr = false, isFile = false;
     for (const Pipe& p : graph.pipes) if (p.name == componentName) { isPipe = true; break; }
     for (const Concatenate& c : graph.concatenates) if (c.name == componentName) { isConcat = true; break; }
     for (const Stderr& s : graph.stderrs) if (s.name == componentName) { isStderr = true; break; }
+    for (const File& f : graph.files) if (f.name == componentName) { isFile = true; break; }
 
-    if (!isNode && !isPipe && !isConcat && !isStderr) {
+    if (!isNode && !isPipe && !isConcat && !isStderr && !isFile) {
         cerr << "Error: Component '" << componentName << "' not found" << endl;
         return;
     }
@@ -408,6 +474,10 @@ void printGraph(const FlowGraph& graph) {
     cout << "Stderr Components:\n";
     for (const auto& stderrComp : graph.stderrs) {
         cout << "  " << stderrComp.name << " from " << stderrComp.from << "\n";
+    }
+    cout << "File Components:\n";
+    for (const auto& fileComp : graph.files) {
+        cout << "  " << fileComp.name << " file " << fileComp.filePath << "\n";
     }
     cout << "Adjacency List:\n";
     for (const auto& entry : graph.adjList) {
