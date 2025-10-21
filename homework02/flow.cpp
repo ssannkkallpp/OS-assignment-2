@@ -3,6 +3,7 @@
 #include <sstream>
 #include <vector>
 #include <map>
+#include <set>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <cstring>
@@ -206,14 +207,38 @@ pid_t spawnNodeProcess(const Node& node, int in_fd = -1, int out_fd = -1) {
 }
 
 // Recursively spawn any component (node/pipe/concatenate). Returns all leaf PIDs
-vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph, int in_fd = -1, int out_fd = -1) {
+vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph, int in_fd = -1, int out_fd = -1, set<string>* visitedPtr = nullptr) {
     vector<pid_t> pids;
+
+    // Initialize visited set if this is the top-level call
+    bool isRoot = false;
+    if (visitedPtr == nullptr) { // Need this check since the first call is made without the ptr being passed
+        visitedPtr = new set<string>();
+        isRoot = true;
+    }
+
+    // Detect circular reference
+    if (visitedPtr->count(componentName)) {
+        exit(1);
+    }
+
+    // Mark current component as visited
+    visitedPtr->insert(componentName);
 
     // Node
     auto nodeIt = graph.nodes.find(componentName);
     if (nodeIt != graph.nodes.end()) {
         pid_t pid = spawnNodeProcess(nodeIt->second, in_fd, out_fd);
         if (pid > 0) pids.push_back(pid);
+        
+        // Unmark this component before returning
+        visitedPtr->erase(componentName);
+        
+        // Clean up if this was the top-level call
+        if (isRoot) {
+            delete visitedPtr;
+        }
+        
         return pids;
     }
 
@@ -247,6 +272,15 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
                     freeCommand(argv);
                 }
             }
+            
+            // Unmark this component before returning
+            visitedPtr->erase(componentName);
+            
+            // Clean up if this was the top-level call
+            if (isRoot) {
+                delete visitedPtr;
+            }
+            
             return pids;
         }
     }
@@ -256,16 +290,33 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
         if (pipeComp.name == componentName) {
             int mid[2];
             if (::pipe(mid) == -1) {
+                // Unmark this component before returning
+                visitedPtr->erase(componentName);
+                
+                // Clean up if this was the top-level call
+                if (isRoot) {
+                    delete visitedPtr;
+                }
+                
                 return pids;
             }
             // Left side writes to mid[1]
-            vector<pid_t> left = spawnComponent(pipeComp.from, graph, in_fd, mid[1]);
+            vector<pid_t> left = spawnComponent(pipeComp.from, graph, in_fd, mid[1], visitedPtr);
             close(mid[1]);
             // Right side reads from mid[0]
-            vector<pid_t> right = spawnComponent(pipeComp.to, graph, mid[0], out_fd);
+            vector<pid_t> right = spawnComponent(pipeComp.to, graph, mid[0], out_fd, visitedPtr);
             close(mid[0]);
             pids.insert(pids.end(), left.begin(), left.end());
             pids.insert(pids.end(), right.begin(), right.end());
+            
+            // Unmark this component before returning
+            visitedPtr->erase(componentName);
+            
+            // Clean up if this was the top-level call
+            if (isRoot) {
+                delete visitedPtr;
+            }
+            
             return pids;
         }
     }
@@ -276,7 +327,7 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
             if (concat.partNames.empty()) return pids;
             // Execute each part independently and sequentially
             for (size_t i = 0; i < concat.partNames.size(); ++i) {
-                vector<pid_t> partPids = spawnComponent(concat.partNames[i], graph, in_fd, out_fd);
+                vector<pid_t> partPids = spawnComponent(concat.partNames[i], graph, in_fd, out_fd, visitedPtr);
                 // Wait for this part to complete before starting the next
                 int status;
                 for (pid_t pid : partPids) {
@@ -286,11 +337,29 @@ vector<pid_t> spawnComponent(const string& componentName, const FlowGraph& graph
                 }
                 pids.insert(pids.end(), partPids.begin(), partPids.end());
             }
+            
+            // Unmark this component before returning
+            visitedPtr->erase(componentName);
+            
+            // Clean up if this was the top-level call
+            if (isRoot) {
+                delete visitedPtr;
+            }
+            
             return pids;
         }
     }
 
     // Unknown component, do nothing
+    
+    // Unmark this component before returning
+    visitedPtr->erase(componentName);
+
+    // Clean up if this was the top-level call
+    if (isRoot) {
+        delete visitedPtr;
+    }
+
     return pids;
 }
 

@@ -1,0 +1,13 @@
+pipe=a_to_b
+from=b_to_a
+to=node_a
+
+pipe=b_to_a
+from=a_to_b
+to=node_b
+
+node=node_a
+command=echo A
+
+node=node_b
+command=echo B
