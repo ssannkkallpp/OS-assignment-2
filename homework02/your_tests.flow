@@ -1,13 +1,35 @@
-pipe=a_to_b
-from=b_to_a
-to=node_a
+node=cat_foo
+command=cat foo.txt
 
-pipe=b_to_a
-from=a_to_b
-to=node_b
+node=upper
+command=tr 'a-z' 'A-Z'
 
-node=node_a
-command=echo A
+node=grep_info
+command=grep world
 
-node=node_b
-command=echo B
+node=grep_error
+command=grep ala
+
+pipe=to_upper
+from=cat_foo
+to=upper
+
+pipe=to_grep_info
+from=cat_foo
+to=grep_info
+
+pipe=to_grep_error
+from=cat_foo
+to=grep_error
+
+concatenate=info_error_combined
+parts=2
+part_0=to_grep_info
+part_1=to_grep_error
+
+node=sort_lines
+command=sort
+
+pipe=combined_to_sort
+from=info_error_combined
+to=sort_lines
