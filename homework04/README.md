@@ -8,7 +8,7 @@ hashtable_results.csv contains the running time results using the mechansim desc
 
 mutex_results.csv contains the running time results for the mutex code. 
 
-spin_results.csv contains ther running time results for the spinlock code.
+spin_results.csv contains the running time results for the spinlock code.
 
 benchmark.sh contains the scripts to generate the above csv's.
 
